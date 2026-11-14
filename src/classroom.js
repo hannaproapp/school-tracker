@@ -104,6 +104,7 @@ export async function fetchClassroom(kidId) {
         pct: graded && cw.maxPoints ? Math.round((s.assignedGrade / cw.maxPoints) * 1000) / 10 : null,
         updated: s.updateTime || cw.updateTime,
         category: cw.gradeCategory?.id || null,
+        categoryName: cw.gradeCategory?.name || course.gradebookSettings?.gradeCategories?.find(c => c.id === cw.gradeCategory?.id)?.name || null,
         created: cw.creationTime || null,
         courseId: course.id,
       });

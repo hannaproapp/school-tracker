@@ -1,3 +1,4 @@
+import { estimateSummary } from './syllabus-estimate.js';
 import { scorecardGrades } from './dashboard.js';
 // Weekly scorecard: grade per class now vs. ~a week ago, and the graded work that moved it.
 import { config } from './config.js';
@@ -17,7 +18,7 @@ export function recordSnapshot(kidId, grades) {
     day: today,
     at: new Date().toISOString(),
     grades: (grades || []).map(g => ({
-      course: g.course, grade: g.grade, letter: g.letter, source: g.source || null,
+      course: g.course, grade: g.grade, letter: g.letter, source: g.source || null, syllabusEstimate: g.estimate?.percent ?? null, estimateScope: g.estimate?.scope ?? null,
       assignments: (g.assignments || []).map(a => ({ id: a.id, title: a.title, pct: a.pct, points: a.points, max: a.max, type: a.type })),
     })),
   };
@@ -38,9 +39,7 @@ export function buildScorecard(kid, state) {
   const then = baseline(hist) || { grades: [], at: null };
   const publishedReport = kid.id === 'luke' ? load('report-card-luke', null) : null;
   const reviewedScores = kid.id === 'luke' ? load('reviewed-scores-luke', null) : null;
-  const now = publishedReport || reviewedScores
-    ? scorecardGrades({ ...kid, data: state, publishedReport, reviewedScores })
-    : state?.grades || [];
+  const now = scorecardGrades({ ...kid, data: state, publishedReport, reviewedScores });
   const T = config.aThreshold;
   const since = then.at ? new Date(then.at).getTime() : Date.now() - 7 * 86400000;
 
@@ -54,7 +53,7 @@ export function buildScorecard(kid, state) {
       if (p.pct !== a.pct) return [{ ...a, kind: `changed from ${p.pct}%` }];
       return [];
     });
-    return { ...g, prevGrade: prev.grade ?? null, prevLetter: prev.letter ?? null, delta, drivers };
+    return { ...g, prevGrade: prev.grade ?? null, prevLetter: prev.letter ?? null, previousEstimate: g.estimate && prev.estimateScope === g.estimate.scope ? prev.syllabusEstimate : null, delta, drivers };
   });
 
   // Classroom work graded this week (covers classes graded only in Classroom)
@@ -73,6 +72,7 @@ ${rows.map(r => `<tr style="border-top:1px solid #e6e4df">
 <td style="color:${color(r.grade)};font-weight:700">${r.grade != null ? `${r.grade}% → ${schoolRound(r.grade)} (${esc(toLetter(r.grade))})` : esc(r.letter || '—')}</td>
 <td>${r.prevGrade != null ? `${r.prevGrade}% (${esc(toLetter(r.prevGrade))})` : esc(r.prevLetter || '—')}</td>
 <td>${arrow(r.delta)}</td>${publishedReport ? `<td>${esc(r.reportLetter || '—')}</td>` : ''}</tr>
+${r.estimate ? `<tr><td colspan="5">${esc(estimateSummary(r.estimate))}${r.previousEstimate != null ? ` · Previous estimate: ${esc(r.previousEstimate)}%` : ''} <a href="${esc(r.estimate.syllabus)}">Physics syllabus</a></td></tr>` : ''}
 ${r.average ? `<tr><td colspan="5">Classroom average checked ${esc(day(r.average.at))}</td></tr>` : ''}
 ${r.reviewedRows?.length ? `<tr><td colspan="5"><b>Assignment scores</b> · checked ${esc(state?.classroomAt ? day(state.classroomAt) : reviewedScores?.checked)}<ul>${r.reviewedRows.map(a => `<li>${esc(a.title)}${a.term ? ' (' + esc(a.term) + ')' : ''} — ${esc(a.earned)}/${esc(a.possible)}</li>`).join('')}</ul></td></tr>` : ''}
 ${r.drivers.length ? `<tr><td colspan="4" style="padding:0 6px 8px 18px;color:#444;font-size:13px">What moved it: ${r.drivers.map(a => `${esc(a.title)} <b style="color:${color(a.pct)}">${a.pct}%</b>${a.kind !== 'new grade' ? ` (${esc(a.kind)})` : ''}`).join('; ')}</td></tr>` : ''}`).join('')}

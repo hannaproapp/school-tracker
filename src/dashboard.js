@@ -1,3 +1,4 @@
+import { syllabusEstimate, estimateSummary } from './syllabus-estimate.js';
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const fmt = d => d ? new Date(d).toLocaleString('en-US', { timeZone: 'America/New_York', weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) : '';
 const fmtDay = d => d ? new Date(d).toLocaleDateString('en-US', { timeZone: 'America/New_York', weekday: 'short', month: 'short', day: 'numeric' }) : '—';
@@ -46,6 +47,7 @@ export function scorecardGrades(k) {
     const g = course(score.course);
     (g.reviewedRows ||= []).push(score);
   }
+  for (const g of grades) g.estimate = syllabusEstimate(k.id, k.data || {}, g);
   return grades;
 }
 
@@ -92,7 +94,7 @@ function kidSection(k, T, refresh) {
   ${noMarks ? `<p>Blackbaud synced ${grades.length} classes. Wheeler supplied no current marks for these classes.</p>` : ''}
   <table><tr><th>Class</th><th>Teacher</th><th>Current grade</th><th>Letter</th><th>${esc(k.publishedReport?.term || d.reportTerm || '')} report card</th></tr>
   ${grades.length ? grades.map(g => `<tr><td>${esc(g.course)}${g.source ? ` <span class="muted">(${esc(g.source)})</span>` : ''}</td><td>${esc(g.teacher)}</td>
-    <td class="g ${gradeClass(g.grade, T)}">${g.grade != null ? esc(g.grade) + '% <span class="muted">→ ' + Math.round(g.grade) + '</span>' : '—'}</td><td class="g ${g.grade == null && g.letter ? (/^A\+?$/.test(g.letter) ? 'ok' : 'warn') : ''}">${esc(g.letter || '')}</td><td>${esc(g.reportLetter || '')}</td></tr>${scoreDetails(g, d.classroomAt ? fmt(d.classroomAt) : k.reviewedScores?.checked)}`).join('')
+    <td class="g ${gradeClass(g.grade, T)}">${g.grade != null ? esc(g.grade) + '% <span class="muted">→ ' + Math.round(g.grade) + '</span>' : '—'}</td><td class="g ${g.grade == null && g.letter ? (/^A\+?$/.test(g.letter) ? 'ok' : 'warn') : ''}">${esc(g.letter || '')}</td><td>${esc(g.reportLetter || '')}</td></tr>${g.estimate ? `<tr><td colspan="5">${esc(estimateSummary(g.estimate))} <a href="${esc(g.estimate.syllabus)}">Physics syllabus</a></td></tr>` : ''}${scoreDetails(g, d.classroomAt ? fmt(d.classroomAt) : k.reviewedScores?.checked)}`).join('')
     : '<tr><td colspan="5" class="muted">No grades pulled yet</td></tr>'}
   </table>
 
