@@ -222,11 +222,11 @@ async function runKid(kid, state, alertsSent) {
     out.lastTomorrowEmail = today;
   }
 
-  if (!saturday && etHour() >= 20 && out.lastEveningCheck !== today) {
+  if (etHour() >= 20 && out.lastEveningCheck !== today) {
     const open = dueNext.filter(i => i.status === 'todo' && !i.noTurnIn);
     if (open.length) {
       const html = `<p><b>${esc(kid.name)}</b> has ${open.length} assignment${open.length > 1 ? 's' : ''} due ${esc(label)} not turned in as of 8pm:</p><ul>${open.map(row).join('')}</ul><p><a href="${dash}">Dashboard</a></p>`;
-      await email(dailyRecipient, `⚠️ ${kid.name}: ${open.length} not turned in, due ${label}`, html);
+      if (!saturday) await email(dailyRecipient, `⚠️ ${kid.name}: ${open.length} not turned in, due ${label}`, html);
       await push(`${kid.name}: ${open.length} not turned in`, open.map(i => `${i.course}: ${i.title}`).join('\n').slice(0, 3500), dash);
       out.recentAlerts = [{ at: new Date().toISOString(), text: `8pm check: ${open.length} not turned in, due ${label}` }, ...(out.recentAlerts || [])].slice(0, 50);
     }
