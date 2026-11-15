@@ -1,5 +1,5 @@
 import { estimateSummary } from './syllabus-estimate.js';
-import { assignmentSummary, scorecardGrades } from './dashboard.js';
+import { assignmentSummary, scorecardGrades, reviewedHomeworkHtml } from './dashboard.js';
 // Weekly scorecard: grade per class now vs. ~a week ago, and the graded work that moved it.
 import { config } from './config.js';
 import { load, save } from './store.js';
@@ -86,7 +86,7 @@ ${kid.id === 'luke' ? '<p>' + esc(assignmentSummary(now,T)) + '</p>' : ''}
 ${table}
 ${crGraded.length ? `<h3>Graded in Google Classroom this week</h3><ul>${crGraded.map(i => `<li>${esc(i.course)}: ${esc(i.title)} <b style="color:${color(i.pct)}">${i.pct}%</b></li>`).join('')}</ul>` : ''}
 <h3>Homework</h3>
-${kid.classroomOnly && !state?.classroomAt ? '<p>Live homework totals are unavailable.</p>' : `<p>Turned in this week: <b>${weekTurnedIn.length}</b> · Still missing: <b style="color:${missing.length ? '#c0292b' : '#1f7a4d'}">${missing.length}</b></p>`}
+${kid.classroomOnly && !state?.classroomAt ? reviewedHomeworkHtml(load('reviewed-homework-' + kid.id, null)) : `<p>Turned in this week: <b>${weekTurnedIn.length}</b> · Still missing: <b style="color:${missing.length ? '#c0292b' : '#1f7a4d'}">${missing.length}</b></p>`}
 ${missing.length ? `<ul>${missing.slice(0, 40).map(i => `<li>${esc(i.course)}: <a href="${esc(i.link)}">${esc(i.title)}</a> (due ${day(i.due)})</li>`).join('')}</ul>` : ''}
 <p><a href="${dash}" style="background:#1d1d1f;color:#fff;padding:10px 16px;border-radius:8px;text-decoration:none">Open ${esc(kid.name)}'s full dashboard</a></p>
 </div>`;

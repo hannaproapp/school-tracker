@@ -93,6 +93,16 @@ function scoreDetails(g, checked) {
   </details></td></tr>`;
 }
 
+export function reviewedHomeworkHtml(review) {
+  if (!review) return '<p>No saved Classroom homework review is available.</p>';
+  const checked = currentReviewHomework(review);
+  const due = value => /^\d{4}-\d{2}-\d{2}$/.test(value) ? fmtDay(value+'T12:00:00Z') : value;
+  return '<p>Manually checked ' + esc(fmt(checked.at)) + ' Eastern. Statuses are from that review.</p>' +
+    (checked.items.length ? '<ul>' + checked.items.map(i =>
+      '<li><b>' + esc(due(i.due)) + ' · ' + esc(i.course) + '</b> · <a href="' + esc(i.link) + '">' +
+      esc(i.title) + '</a> · ' + esc(i.status) + '</li>').join('') + '</ul>' : '<p>No dated items in the saved review.</p>');
+}
+
 function kidSection(k, T, refresh) {
   const d = k.data || {};
   const hw = (d.homework || []).filter(i => i.due && new Date(i.due) > Date.now() - 14 * 86400000)
@@ -101,22 +111,22 @@ function kidSection(k, T, refresh) {
   const grades = scorecardGrades(k);
   const noMarks = grades.length > 0 && grades.every(g => g.grade == null && !g.letter);
   const waiting = !d.classroomAt && !hw.length;
-  const review = waiting && currentReviewHomework(k.review);
+  const manual = k.id === 'luke' && !d.classroomAt && Boolean(k.review || k.reviewedScores);
   const belowA = grades.filter(g => g.grade != null ? Math.round(g.grade) < T : /^(A-|[BCDF][+-]?)$/.test(g.letter || '')).length;
 
   return `<section id="${esc(k.id)}" class="kid">
   <div class="head"><h2>${esc(k.name)} <span class="sub">Grade ${esc(k.grade || '')}</span></h2>
-    <div class="meta">Homework updated ${esc(fmt(d.classroomAt)) || 'never'} · Grades updated ${esc(fmt(d.gradesAt)) || 'never'}</div></div>
+    <div class="meta">${manual ? 'Classroom homework reviewed ' + esc(fmt(k.review?.at) || '—') + ' · Classroom scores reviewed ' + esc(k.reviewedScores?.checked || '—') : 'Homework updated ' + esc(fmt(d.classroomAt) || 'never')} · Blackbaud grades updated ${esc(fmt(d.gradesAt)) || 'never'}</div></div>
   ${refresh === 'failed' ? '<p role="status" class="banner err">Refresh did not finish for one or more students. Check the update times above.</p>' : ''}
-  ${refresh === 'done' ? `<p role="status" class="banner">Refresh checked ${esc(fmt(d.lastRun))}. ${!k.connected ? 'Google Classroom is disconnected, so new Classroom scores and homework could not be pulled.' : (d.errors || []).some(e => e.startsWith('Google Classroom:')) ? 'Google Classroom could not be refreshed. See the error below.' : 'Google Classroom was checked for scores and homework.'} ${d.gradesAt ? 'Latest Blackbaud grade data: ' + esc(fmt(d.gradesAt)) + '.' : 'No Blackbaud grade upload is available.'}</p>` : ''}
-  ${!k.connected ? `<div class="banner">Google Classroom isn't connected. <a class="btn" href="/connect/${esc(k.id)}">Connect ${esc(k.name)}'s Google account</a></div>` : ''}
+  ${refresh === 'done' ? `<p role="status" class="banner">Refresh checked ${esc(fmt(d.lastRun))}. ${manual ? 'Showing the saved manual Classroom review.' : !k.connected ? 'Google Classroom is disconnected, so new Classroom scores and homework could not be pulled.' : (d.errors || []).some(e => e.startsWith('Google Classroom:')) ? 'Google Classroom could not be refreshed. See the error below.' : 'Google Classroom was checked for scores and homework.'} ${d.gradesAt ? 'Latest Blackbaud grade data: ' + esc(fmt(d.gradesAt)) + '.' : 'No Blackbaud grade upload is available.'}</p>` : ''}
+  ${!k.connected && !manual ? `<div class="banner">Google Classroom isn't connected. <a class="btn" href="/connect/${esc(k.id)}">Connect ${esc(k.name)}'s Google account</a></div>` : ''}
   ${(d.errors || []).filter(e => !e.includes('not connected')).map(e => `<div class="banner err">${esc(e)}</div>`).join('')}
 
   <div class="tiles">
     <div class="tile"><div class="n ${belowA ? 'badt' : 'okt'}">${noMarks ? '—' : belowA}</div><div>classes below an A (latest available grade)</div></div>
-    <div class="tile"><div class="n ${counts.missing ? 'badt' : 'okt'}">${waiting ? '—' : counts.missing || 0}</div><div>missing</div></div>
+    ${manual ? `<div class="tile"><div class="n">${(k.reviewedScores?.rows || []).length}</div><div>reviewed assignment scores</div></div>` : `<div class="tile"><div class="n ${counts.missing ? 'badt' : 'okt'}">${waiting ? '—' : counts.missing || 0}</div><div>missing</div></div>
     <div class="tile"><div class="n">${waiting ? '—' : counts.todo || 0}</div><div>to do</div></div>
-    <div class="tile"><div class="n">${waiting ? '—' : (counts.submitted || 0) + (counts.late || 0)}</div><div>turned in (14 days)</div></div>
+    <div class="tile"><div class="n">${waiting ? '—' : (counts.submitted || 0) + (counts.late || 0)}</div><div>turned in (14 days)</div></div>`}
   </div>
 
   <h3>Grade scorecard</h3>
@@ -129,10 +139,7 @@ function kidSection(k, T, refresh) {
     : '<tr><td colspan="5" class="muted">No grades pulled yet</td></tr>'}
   </table>
 
-  ${waiting && k.id === 'luke' ? `<h3>Luke’s upcoming homework</h3>
-  ${review ? `<p>Checked ${esc(fmt(review.at))} Eastern. Status is as of that check.</p><ul>${review.items.map(i => `<li><b>${esc(i.due)}</b> · ${esc(i.course)}: <a href="${esc(i.link)}">${esc(i.title)}</a> · ${esc(i.status)}</li>`).join('')}</ul>` : ''}
-  <p>For current status, open <a href="https://classroom.google.com/a/not-turned-in/all">Assigned</a> or <a href="https://classroom.google.com/a/missing/all">Missing</a> in Luke’s Google Classroom.</p>` : ''}
-  <h3>Homework plan (next 2 weeks)</h3>
+  ${manual ? `<h3>Reviewed Classroom homework</h3>${reviewedHomeworkHtml(k.review)}` : `<h3>Homework plan (next 2 weeks)</h3>
   <div class="plan">${(d.plan || []).length ? d.plan.map(day => `<div class="day"><div class="dl">${esc(day.label)}</div>
     ${day.items.map(i => `<div class="it"><a href="${esc(i.link)}" target="_blank">${esc(i.title)}</a><div class="muted">${esc(i.course)} · due ${esc(fmtDay(i.due))}</div></div>`).join('')}</div>`).join('')
     : (waiting ? '<p>Waiting for the first homework import.</p>' : '<p class="muted">Nothing scheduled</p>')}</div>
@@ -142,7 +149,7 @@ function kidSection(k, T, refresh) {
   ${hw.map(i => `<tr><td>${esc(fmtDay(i.due))}</td><td>${esc(i.course)}</td><td><a href="${esc(i.link)}" target="_blank">${esc(i.title)}</a></td>
     <td><span class="pill ${esc(i.status)}">${esc(i.status)}</span></td>
     <td class="g ${gradeClass(i.pct, T)}">${i.pct != null ? esc(i.pct) + '%' : ''}</td></tr>`).join('') || '<tr><td colspan="5" class="muted">No homework pulled yet</td></tr>'}
-  </table>
+  </table>`}
 
   <h3>Recent alerts</h3>
   <ul class="alerts">${(d.recentAlerts || []).slice(0, 15).map(a => `<li><span class="muted">${esc(fmt(a.at))}</span> ${esc(a.text)}</li>`).join('') || '<li class="muted">None</li>'}</ul>
