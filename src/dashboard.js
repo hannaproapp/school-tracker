@@ -73,6 +73,14 @@ export function scorecardGrades(k) {
   return grades;
 }
 
+export function assignmentSummary(grades, threshold) {
+  const term = wheelerTerm(new Date().toLocaleDateString('en-CA',{timeZone:'America/New_York'}));
+  const scored = grades.flatMap(g => g.reviewedRows || []).filter(r => r.term === term && Number.isFinite(r.earned) && r.possible > 0);
+  if (!scored.length) return '';
+  const below = scored.filter(r => Math.round(r.earned * 100 / r.possible) < threshold).length;
+  return term + ' assignments below an A: ' + below + ' of ' + scored.length + ' scored assignments.';
+}
+
 function scoreDetails(g, checked) {
   const rows = g.reviewedRows || [];
   const avg = g.average;
@@ -112,6 +120,7 @@ function kidSection(k, T, refresh) {
   </div>
 
   <h3>Grade scorecard</h3>
+  ${k.id === 'luke' ? esc(assignmentSummary(grades,T)) : ''}
   ${k.publishedReport ? '<p class="muted">A dash means no current grade has been published. Tap a class’s assignment scores for details.</p>' : ''}
   ${noMarks ? `<p>Blackbaud synced ${grades.length} classes. Wheeler supplied no current marks for these classes.</p>` : ''}
   <table><tr><th>Class</th><th>Teacher</th><th>Current grade</th><th>Letter</th><th>${esc(k.publishedReport?.term || d.reportTerm || '')} report card</th></tr>

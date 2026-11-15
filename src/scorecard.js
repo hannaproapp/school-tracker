@@ -1,5 +1,5 @@
 import { estimateSummary } from './syllabus-estimate.js';
-import { scorecardGrades } from './dashboard.js';
+import { assignmentSummary, scorecardGrades } from './dashboard.js';
 // Weekly scorecard: grade per class now vs. ~a week ago, and the graded work that moved it.
 import { config } from './config.js';
 import { load, save } from './store.js';
@@ -82,6 +82,7 @@ ${r.drivers.length ? `<tr><td colspan="4" style="padding:0 6px 8px 18px;color:#4
   const html = `<div style="font:15px -apple-system,Segoe UI,sans-serif;color:#1d1d1f;max-width:720px">
 <h2 style="margin:0 0 4px">${esc(kid.name)}'s weekly scorecard</h2>
 <p style="color:#666;margin:0 0 16px">Week ending ${day(new Date())} · compared with ${then.at ? day(then.at) : 'first week of tracking'} · grades round to the nearest whole percent</p>
+${kid.id === 'luke' ? '<p>' + esc(assignmentSummary(now,T)) + '</p>' : ''}
 ${table}
 ${crGraded.length ? `<h3>Graded in Google Classroom this week</h3><ul>${crGraded.map(i => `<li>${esc(i.course)}: ${esc(i.title)} <b style="color:${color(i.pct)}">${i.pct}%</b></li>`).join('')}</ul>` : ''}
 <h3>Homework</h3>
