@@ -45,7 +45,8 @@ export function buildScorecard(kid, state) {
 
   const rows = now.map(g => {
     const prev = then.grades.find(p => p.course === g.course) || {};
-    const delta = g.grade != null && prev.grade != null ? Math.round((g.grade - prev.grade) * 100) / 100 : null;
+    const sameBasis = (g.estimate?.scope?.split(' · checked')[0] || null) === (prev.estimateScope?.split(' · checked')[0] || null);
+    const delta = sameBasis && g.grade != null && prev.grade != null ? Math.round((g.grade - prev.grade) * 100) / 100 : null;
     const prevIds = new Map((prev.assignments || []).map(a => [String(a.id ?? a.title), a]));
     const drivers = (g.assignments || []).filter(a => a.pct != null).flatMap(a => {
       const p = prevIds.get(String(a.id ?? a.title));
@@ -72,7 +73,7 @@ ${rows.map(r => `<tr style="border-top:1px solid #e6e4df">
 <td style="color:${color(r.grade)};font-weight:700">${r.grade != null ? `${r.grade}% → ${schoolRound(r.grade)} (${esc(toLetter(r.grade))})` : esc(r.letter || '—')}</td>
 <td>${r.prevGrade != null ? `${r.prevGrade}% (${esc(toLetter(r.prevGrade))})` : esc(r.prevLetter || '—')}</td>
 <td>${arrow(r.delta)}</td>${publishedReport ? `<td>${esc(r.reportLetter || '—')}</td>` : ''}</tr>
-${r.estimate ? `<tr><td colspan="5">${esc(estimateSummary(r.estimate))}${r.previousEstimate != null ? ` · Previous estimate: ${esc(r.previousEstimate)}%` : ''} <a href="${esc(r.estimate.syllabus)}">Physics syllabus</a></td></tr>` : ''}
+${r.estimate ? `<tr><td colspan="5">${esc(estimateSummary(r.estimate))}${r.previousEstimate != null ? ` · Previous estimate: ${esc(r.previousEstimate)}%` : ''} ${r.estimate.syllabus ? '<a href="' + esc(r.estimate.syllabus) + '">Course syllabus</a>' : ''}</td></tr>` : ''}
 ${r.average ? `<tr><td colspan="5">Classroom average checked ${esc(day(r.average.at))}</td></tr>` : ''}
 ${r.reviewedRows?.length ? `<tr><td colspan="5"><b>Assignment scores</b> · checked ${esc(state?.classroomAt ? day(state.classroomAt) : reviewedScores?.checked)}<ul>${r.reviewedRows.map(a => `<li>${esc(a.title)}${a.term ? ' (' + esc(a.term) + ')' : ''} — ${esc(a.earned)}/${esc(a.possible)}</li>`).join('')}</ul></td></tr>` : ''}
 ${r.drivers.length ? `<tr><td colspan="4" style="padding:0 6px 8px 18px;color:#444;font-size:13px">What moved it: ${r.drivers.map(a => `${esc(a.title)} <b style="color:${color(a.pct)}">${a.pct}%</b>${a.kind !== 'new grade' ? ` (${esc(a.kind)})` : ''}`).join('; ')}</td></tr>` : ''}`).join('')}

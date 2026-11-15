@@ -4,7 +4,7 @@ import { classroomYear } from './classroom-year.js';
 import { fetchClassroom, isConnected } from './classroom.js';
 import { toLetter, schoolRound } from './grades.js';
 import { fetchBlackbaud, hasCreds } from './blackbaud.js';
-import { syllabusEstimate } from './syllabus-estimate.js';
+import { scorecardGrades } from './dashboard.js';
 import { recordSnapshot } from './scorecard.js';
 import { fetchAssignmentFeed, feedUrl, mergeHomework } from './ical.js';
 import { email, push } from './notify.js';
@@ -94,7 +94,7 @@ async function runKid(kid, state, alertsSent) {
     return { ...g, reportLetter: letter, ...(g.grade == null && letter ? { letter, source: `${lastTerm} report card` } : {}) };
   });
 
-  if (out.grades?.length) recordSnapshot(kid.id, out.grades.map(g => ({ ...g, estimate: syllabusEstimate(kid.id, out, g) })));
+  if (out.grades?.length) recordSnapshot(kid.id, scorecardGrades({ ...kid, data:out, publishedReport:load('report-card-'+kid.id,null), reviewedScores:load('reviewed-scores-'+kid.id,null) }));
 
   out.plan = buildPlan(out.homework || []);
   out.missing = (out.homework || []).filter(i => i.status === 'missing');

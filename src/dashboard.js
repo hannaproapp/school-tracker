@@ -1,3 +1,5 @@
+import { reviewedEstimate, wheelerTerm } from './reviewed-estimate.js';
+import { toLetter } from './grades.js';
 import { currentReviewScores, currentReviewHomework } from './classroom-year.js';
 import { syllabusEstimate, estimateSummary } from './syllabus-estimate.js';
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -48,7 +50,26 @@ export function scorecardGrades(k) {
     const g = course(score.course);
     (g.reviewedRows ||= []).push(score);
   }
-  for (const g of grades) g.estimate = syllabusEstimate(k.id, k.data || {}, g);
+  const term = wheelerTerm(new Date().toLocaleDateString('en-CA',{timeZone:'America/New_York'}));
+  for (const g of grades) {
+    if (k.id === 'luke' && g.average && g.average.period !== term && g.source?.startsWith('Google Classroom')) {
+      g.grade = null; g.source = null;
+    }
+    g.estimate = syllabusEstimate(k.id, k.data || {}, g);
+    if (g.grade == null && (!g.letter || g.source?.endsWith('report card')) && k.id === 'luke' && k.reviewedScores && term) {
+      g.estimate ||= reviewedEstimate(g, k.reviewedScores, term);
+    }
+    if (g.estimate?.percent != null) {
+      g.grade = g.estimate.percent;
+      g.source = g.estimate.method + ' · ' + g.estimate.scope;
+      g.letter = toLetter(g.grade);
+    } else if (g.grade != null && !g.letter) {
+      g.letter = toLetter(g.grade);
+    } else if (!g.letter && g.reportLetter) {
+      g.letter = g.reportLetter;
+      g.source = (k.publishedReport?.term || k.data?.reportTerm || '') + ' report card';
+    }
+  }
   return grades;
 }
 
@@ -73,7 +94,7 @@ function kidSection(k, T, refresh) {
   const noMarks = grades.length > 0 && grades.every(g => g.grade == null && !g.letter);
   const waiting = !d.classroomAt && !hw.length;
   const review = waiting && currentReviewHomework(k.review);
-  const belowA = grades.filter(g => g.grade != null && g.grade < T).length;
+  const belowA = grades.filter(g => g.grade != null ? Math.round(g.grade) < T : /^(A-|[BCDF][+-]?)$/.test(g.letter || '')).length;
 
   return `<section id="${esc(k.id)}" class="kid">
   <div class="head"><h2>${esc(k.name)} <span class="sub">Grade ${esc(k.grade || '')}</span></h2>
@@ -84,7 +105,7 @@ function kidSection(k, T, refresh) {
   ${(d.errors || []).filter(e => !e.includes('not connected')).map(e => `<div class="banner err">${esc(e)}</div>`).join('')}
 
   <div class="tiles">
-    <div class="tile"><div class="n ${belowA ? 'badt' : 'okt'}">${noMarks ? '—' : belowA}</div><div>classes below an A</div></div>
+    <div class="tile"><div class="n ${belowA ? 'badt' : 'okt'}">${noMarks ? '—' : belowA}</div><div>classes below an A (latest available grade)</div></div>
     <div class="tile"><div class="n ${counts.missing ? 'badt' : 'okt'}">${waiting ? '—' : counts.missing || 0}</div><div>missing</div></div>
     <div class="tile"><div class="n">${waiting ? '—' : counts.todo || 0}</div><div>to do</div></div>
     <div class="tile"><div class="n">${waiting ? '—' : (counts.submitted || 0) + (counts.late || 0)}</div><div>turned in (14 days)</div></div>
@@ -95,7 +116,7 @@ function kidSection(k, T, refresh) {
   ${noMarks ? `<p>Blackbaud synced ${grades.length} classes. Wheeler supplied no current marks for these classes.</p>` : ''}
   <table><tr><th>Class</th><th>Teacher</th><th>Current grade</th><th>Letter</th><th>${esc(k.publishedReport?.term || d.reportTerm || '')} report card</th></tr>
   ${grades.length ? grades.map(g => `<tr><td>${esc(g.course)}${g.source ? ` <span class="muted">(${esc(g.source)})</span>` : ''}</td><td>${esc(g.teacher)}</td>
-    <td class="g ${gradeClass(g.grade, T)}">${g.grade != null ? esc(g.grade) + '% <span class="muted">→ ' + Math.round(g.grade) + '</span>' : '—'}</td><td class="g ${g.grade == null && g.letter ? (/^A\+?$/.test(g.letter) ? 'ok' : 'warn') : ''}">${esc(g.letter || '')}</td><td>${esc(g.reportLetter || '')}</td></tr>${g.estimate ? `<tr><td colspan="5">${esc(estimateSummary(g.estimate))} <a href="${esc(g.estimate.syllabus)}">Physics syllabus</a></td></tr>` : ''}${scoreDetails(g, d.classroomAt ? fmt(d.classroomAt) : k.reviewedScores?.checked)}`).join('')
+    <td class="g ${gradeClass(g.grade, T)}">${g.grade != null ? esc(g.grade) + '% <span class="muted">→ ' + Math.round(g.grade) + '</span>' : '—'}</td><td class="g ${g.grade == null && g.letter ? (/^A\+?$/.test(g.letter) ? 'ok' : 'warn') : ''}">${esc(g.letter || '')}</td><td>${esc(g.reportLetter || '')}</td></tr>${g.estimate ? `<tr><td colspan="5">${esc(estimateSummary(g.estimate))} ${g.estimate.syllabus ? '<a href="' + esc(g.estimate.syllabus) + '">Course syllabus</a>' : ''}</td></tr>` : ''}${scoreDetails(g, d.classroomAt ? fmt(d.classroomAt) : k.reviewedScores?.checked)}`).join('')
     : '<tr><td colspan="5" class="muted">No grades pulled yet</td></tr>'}
   </table>
 
