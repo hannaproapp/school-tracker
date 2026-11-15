@@ -1,3 +1,4 @@
+import { classroomYear } from './classroom-year.js';
 import { google } from 'googleapis';
 import { config } from './config.js';
 import { load, save } from './store.js';
@@ -60,25 +61,6 @@ async function listAll(fn, key, params) {
 }
 
 // Wheeler's grade collector rolls the academic year forward in July (Eastern time).
-function currentLeoClassroomWork(courses, now = new Date()) {
-  const local = new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', year: 'numeric', month: 'numeric' }).formatToParts(now);
-  const part = type => Number(local.find(p => p.type === type).value);
-  const start = part('year') - Number(part('month') < 7);
-  const cutoff = Date.parse(start + '-07-01T00:00:00-04:00');
-  function currentCourse(course) {
-    const label = (course.name || '') + ' ' + (course.section || '');
-    for (const match of label.matchAll(/\b(?:20)?(\d{2})['’]?\s*[-–—/]\s*['’]?(?:20)?(\d{2})\b/g)) {
-      const first = 2000 + Number(match[1]);
-      if (first + 1 === 2000 + Number(match[2])) return first === start;
-    }
-    return true;
-  }
-  return { courses: courses.filter(currentCourse), currentItem: (due, created) => {
-    const date = Date.parse(due || created);
-    return Number.isFinite(date) && date >= cutoff && date < Date.parse((start + 1) + '-07-01T00:00:00-04:00');
-  } };
-}
-
 export async function fetchClassroom(kidId) {
   const tok = load('tokens', {})[kidId];
   if (!tok) throw new Error('Google Classroom not connected');
@@ -87,8 +69,8 @@ export async function fetchClassroom(kidId) {
   const cr = google.classroom({ version: 'v1', auth });
 
   const activeCourses = await listAll(p => cr.courses.list(p), 'courses', { studentId: 'me', courseStates: ['ACTIVE'] });
-  const scope = kidId === 'leo' ? currentLeoClassroomWork(activeCourses) : null;
-  const courses = scope?.courses || activeCourses;
+  const scope = classroomYear();
+  const courses = activeCourses.filter(scope.currentCourse);
   if (kidId === 'luke' && !courses.length) throw new Error("No active Classroom courses returned");
   const items = [];
   for (const course of courses) {
@@ -105,7 +87,7 @@ export async function fetchClassroom(kidId) {
     for (const cw of work) {
       const s = subByWork[cw.id] || {};
       const due = dueDate(cw);
-      if (scope && !scope.currentItem(due, cw.creationTime)) continue;
+      if (!scope.currentItem(due, cw.creationTime)) continue;
       const turnedIn = ['TURNED_IN', 'RETURNED'].includes(s.state) || !!s.assignmentSubmission?.attachments?.length && s.state !== 'RECLAIMED_BY_STUDENT';
       const graded = s.assignedGrade != null;
       let status;

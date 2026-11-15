@@ -1,5 +1,6 @@
 import { config, kidAlertEmails } from './config.js';
 import { load, save } from './store.js';
+import { classroomYear } from './classroom-year.js';
 import { fetchClassroom, isConnected } from './classroom.js';
 import { toLetter, schoolRound } from './grades.js';
 import { fetchBlackbaud, hasCreds } from './blackbaud.js';
@@ -57,8 +58,9 @@ async function runKid(kid, state, alertsSent) {
       out.bbAssignmentsAt = new Date().toISOString();
     } catch (e) { out.errors.push(`Blackbaud assignment feed: ${e.message}`); }
   }
-  const classroomHw = (out.homework || []).filter(i => i.source !== 'blackbaud');
-  if (classroomHw.length || out.bbAssignments?.length) out.homework = mergeHomework(classroomHw, out.bbAssignments);
+  const year = classroomYear();
+  const classroomHw = (out.homework || []).filter(i => i.source !== 'blackbaud' && year.currentCourse({name:i.course}) && year.currentItem(i.due, i.created));
+  if (out.homework || out.bbAssignments?.length) out.homework = mergeHomework(classroomHw, out.bbAssignments);
 
   let bbError = null;
   if (hasCreds(kid)) {

@@ -1,3 +1,4 @@
+import { currentReviewScores, currentReviewHomework } from './classroom-year.js';
 import { syllabusEstimate, estimateSummary } from './syllabus-estimate.js';
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const fmt = d => d ? new Date(d).toLocaleString('en-US', { timeZone: 'America/New_York', weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) : '';
@@ -42,7 +43,7 @@ export function scorecardGrades(k) {
   const scores = imported
     ? (k.data.homework || []).filter(i => i.source === 'classroom' && i.score != null)
         .map(i => ({course:i.course, title:i.title, earned:i.score, possible:i.points ?? '—'}))
-    : k.reviewedScores?.rows || [];
+    : currentReviewScores(k.reviewedScores);
   for (const score of scores) {
     const g = course(score.course);
     (g.reviewedRows ||= []).push(score);
@@ -71,7 +72,7 @@ function kidSection(k, T, refresh) {
   const grades = scorecardGrades(k);
   const noMarks = grades.length > 0 && grades.every(g => g.grade == null && !g.letter);
   const waiting = !d.classroomAt && !hw.length;
-  const review = waiting && k.review;
+  const review = waiting && currentReviewHomework(k.review);
   const belowA = grades.filter(g => g.grade != null && g.grade < T).length;
 
   return `<section id="${esc(k.id)}" class="kid">
