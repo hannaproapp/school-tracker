@@ -33,6 +33,7 @@ export function currentReviewHomework(review, year = classroomYear()) {
   const items = review.items.filter(item => {
     if (!year.currentCourse({name: item.course})) return false;
     if (/\b\d{4}\b/.test(item.due)) return year.currentItem(item.due);
+    if (item.due === 'No due date' && item.created) return year.currentItem(null, item.created);
     const legacy = String(review.at).startsWith('2026-11-10') && year.start === 2026;
     if (!legacy && item.schoolYearStart !== year.start) return false;
     const short = item.due.match(/\b(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec) (\d{1,2})\b/);
