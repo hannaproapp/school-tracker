@@ -6,6 +6,7 @@ import { toLetter, schoolRound } from './grades.js';
 import { fetchBlackbaud, hasCreds } from './blackbaud.js';
 import { scorecardGrades } from './dashboard.js';
 import { recordSnapshot } from './scorecard.js';
+import { applyWorkEstimates } from './work-estimate.js';
 import { fetchAssignmentFeed, feedUrl, mergeHomework } from './ical.js';
 import { email, push } from './notify.js';
 
@@ -47,6 +48,7 @@ async function runKid(kid, state, alertsSent) {
     try {
       const cr = await fetchClassroom(kid.id);
       out.homework = cr.items;
+      out.classroomCourses = cr.courseInfo;
       out.classroomAt = new Date().toISOString();
     } catch (e) { out.errors.push(`Google Classroom: ${e.message}`); }
   } else out.errors.push('Google Classroom not connected yet');
@@ -75,6 +77,9 @@ async function runKid(kid, state, alertsSent) {
     out.gradesAt = bb.at;
     if (Date.now() - new Date(bb.at) > config.gradeStaleHours * 3600000) out.errors.push(`Blackbaud: grades not refreshed since ${new Date(bb.at).toLocaleString('en-US', { timeZone: 'America/New_York' })}. Grades sync when ${kid.name} opens Blackbaud in Chrome with the School Tracker sync script installed.`);
   } else out.errors.push(`Blackbaud: no grades received yet. Install the sync script (see /setup), then have ${kid.name} open Blackbaud in Chrome.`);
+
+  // Classes with no running Blackbaud grade: estimate from Classroom work + syllabus weights.
+  applyWorkEstimates(kid, out);
 
   // Latest Blackbaud report-card letters (kids.json reportCards). Used as the grade for
   // classes with no running Blackbaud gradebook (e.g. Chinese).

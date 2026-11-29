@@ -52,7 +52,7 @@
       "Whole Life Seminar",
       "FYI"
     ],
-    "gradeBrowser": "the Claude app's browser panel",
+    "gradeBrowser": "his School Chrome profile (app.blackbaud.com, then Wheeler School)",
     "reportCards": {
       "Q1": {
         "English 9": "B-",
@@ -67,7 +67,12 @@
       "tyler.weinzweig@wheelergmail.org",
       "akalus@gmail.com",
       "weinzweig@gmail.com"
-    ]
+    ],
+    "classroomMatch": {
+      "Topics in World History": "TWH",
+      "Spanish 1": "Espanol 1",
+      "English 9": "English 9A"
+    }
   },
   {
     "id": "luke",

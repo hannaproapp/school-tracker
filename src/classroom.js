@@ -117,7 +117,8 @@ export async function fetchClassroom(kidId) {
   }
   const overall = courses.map(c => ({ course: c.name, ...overallGrade(c, items.filter(i => i.courseId === c.id)) }))
     .filter(c => c.grade != null);
-  return { courses: courses.map(c => c.name), items, overall };
+  const courseInfo = Object.fromEntries(courses.map(c => [c.id, { calculationType: c.gradebookSettings?.calculationType || null, categories: (c.gradebookSettings?.gradeCategories || []).map(x => ({ id: x.id, name: x.name, weight: x.weight || 0 })) }]));
+  return { courses: courses.map(c => c.name), items, overall, courseInfo };
 }
 
 // Mirrors Classroom's "overall grade": total points, or weighted categories

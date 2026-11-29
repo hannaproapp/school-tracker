@@ -55,7 +55,7 @@ export function scorecardGrades(k) {
     if (k.id === 'luke' && g.average && g.average.period !== term && g.source?.startsWith('Google Classroom')) {
       g.grade = null; g.source = null;
     }
-    g.estimate = syllabusEstimate(k.id, k.data || {}, g);
+    g.estimate = syllabusEstimate(k.id, k.data || {}, g) || g.estimate;
     if (g.grade == null && (!g.letter || g.source?.endsWith('report card')) && k.id === 'luke' && k.reviewedScores && term) {
       g.estimate ||= reviewedEstimate(g, k.reviewedScores, term);
     }
