@@ -191,7 +191,8 @@ async function runKid(kid, state, alertsSent) {
     const week = homework.filter(i => i.due && dayKey(i.due) >= today && dayKey(i.due) <= end);
     const html = '<h3>' + esc(kid.name) + '’s week-ahead homework plan</h3><p>Work due today through ' + esc(dayLabel(end + 'T12:00:00Z')) + ', including work already turned in.</p>' +
       (week.length ? listWork(week) : '<p>No dated assignments listed for this period.</p>') +
-      (out.missing.length ? '<h4>Earlier missing work</h4>' + listWork(out.missing.filter(i => i.due && dayKey(i.due) < today)) : '');
+      (out.missing.length ? '<h4>Earlier missing work</h4>' + listWork(out.missing.filter(i => i.due && dayKey(i.due) < today)) : '') +
+      '<p><a href="' + config.baseUrl + '/kid/' + kid.id + '?key=' + encodeURIComponent(config.dashboardKey) + '">Dashboard</a></p>';
     await email(kidAlertEmails(kid), kid.name + '’s Saturday homework plan – ' + dayLabel(new Date()), html);
     out.weekPlan = { sent: today, end, seen: week.map(i => i.id) };
     out.lastDigest = today;

@@ -15,6 +15,10 @@ export async function email(to, subject, html) {
   const m = mailer();
   const list = [...new Set(to.filter(Boolean))];
   if (!m || !list.length) { console.log('[email skipped]', subject); return; }
+  // Every email carries a link to the tracker; add one if the email has no dashboard link.
+  if (config.baseUrl && config.dashboardKey && !html.includes(`${config.baseUrl}/kid/`)) {
+    html += `<p><a href="${config.baseUrl}/?key=${encodeURIComponent(config.dashboardKey)}">Open the School Tracker</a></p>`;
+  }
   await m.sendMail({ from: `School Tracker <${config.mail.user}>`, to: list.join(','), subject, html });
 }
 
