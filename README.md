@@ -28,10 +28,7 @@ Each kid has their own Google token, Blackbaud login, state file, alert log, and
 | `<ID>_BB_ICAL` | Optional: a kid's Blackbaud assignment feed link (otherwise set on `/setup`) |
 | `RUN_CRON` | Schedule in ET (default 6am, 3pm, 8pm) |
 
-## Daily emails and alerts (per kid, to `alertEmails`/`PARENT_EMAILS` plus the kid)
-- 6am: two-week homework plan and missing work.
-- 4pm Eastern: everything due the next school day (Fri/Sat look ahead through Monday) with turned-in status.
-- 8pm: alert (email + phone push) for anything due the next school day that is not turned in.
-- Any run: alert if a kid's grades haven't synced in `GRADE_STALE_HOURS` (they need to open Blackbaud in Chrome).
-- Any run: notice (email + push) for assignments newly posted in Classroom or the Blackbaud feed; alerts for new missing work and new grades that round below `A_THRESHOLD`.
-- Fridays 3:55pm: weekly scorecard email (grade now vs. a week ago per class, the graded work that moved it, missing work, dashboard link) to each kid's `scorecardEmails`. Preview: `/kid/<id>/scorecard`.
+## Emails (one per kid per day)
+- 4pm Eastern (Saturday: first morning run, covering the week ahead): homework due next school day, all missing homework, and a link to the updated grade scorecard. To the kid, `PARENT_EMAILS`, and the kid's `email`.
+- Everything else is phone push only: grades below `A_THRESHOLD`, new assignments, 8pm not-turned-in, missed grade sync, Luke's Classroom check.
+- The Friday scorecard email is off; the scorecard page (`/kid/<id>/scorecard`) is linked in every daily email. `POST /kid/<id>/scorecard/send` still sends it on demand.

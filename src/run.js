@@ -141,7 +141,6 @@ async function runKid(kid, state, alertsSent) {
   if (alerts.length) {
     const dash = `${config.baseUrl}/kid/${kid.id}?key=${encodeURIComponent(config.dashboardKey)}`;
     const html = `<p><b>${esc(kid.name)}</b> – below an A / missing work:</p><ul>${alerts.map(a => `<li>${esc(a.text)}</li>`).join('')}</ul><p><a href="${dash}">Open dashboard</a></p>`;
-    await email(kidAlertEmails(kid), `⚠️ ${kid.name}: ${alerts.length} grade/homework alert${alerts.length > 1 ? 's' : ''}`, html);
     await push(`${kid.name}: ${alerts.length} alert${alerts.length > 1 ? 's' : ''}`, alerts.map(a => a.text).join('\n').slice(0, 3500), dash);
     for (const a of alerts) alertsSent[a.key] = new Date().toISOString();
   }
@@ -164,7 +163,6 @@ async function runKid(kid, state, alertsSent) {
       if (fresh.length) {
         const dash = `${config.baseUrl}/kid/${kid.id}?key=${encodeURIComponent(config.dashboardKey)}`;
         const html = `<p><b>New assignment${fresh.length > 1 ? 's' : ''} posted for ${esc(kid.name)}:</b></p><ul>${fresh.map(i => `<li><b>${esc(i.course)}</b>: <a href="${esc(i.link)}">${esc(i.title)}</a>, due <b>${esc(dayLabel(i.due))}</b> <i>(${i.source === 'blackbaud' ? 'Blackbaud' : 'Google Classroom'})</i></li>`).join('')}</ul><p>If you already worked ahead this week, add ${fresh.length > 1 ? 'these' : 'this'} to your plan.</p><p><a href="${dash}">Dashboard</a></p>`;
-        await email(kidAlertEmails(kid), `🆕 ${kid.name}: ${fresh.length} new assignment${fresh.length > 1 ? 's' : ''} posted`, html);
         await push(`${kid.name}: ${fresh.length} new assignment${fresh.length > 1 ? 's' : ''}`, fresh.map(i => `${i.course}: ${i.title} (due ${dayLabel(i.due)})`).join('\n').slice(0, 3500), dash);
         out.recentAlerts = [{ at: new Date().toISOString(), text: `New: ${fresh.map(i => `${i.course} – ${i.title} (due ${dayLabel(i.due)})`).join('; ')}` }, ...(out.recentAlerts || [])].slice(0, 50);
       }
@@ -175,67 +173,44 @@ async function runKid(kid, state, alertsSent) {
   // A newly enrolled Classroom-only student has no homework data until the first import.
   if (kid.classroomOnly && !out.classroomAt) return out;
 
-  // ---- morning plan email (first run of the day) ----
+  // ---- ONE email per kid per day: homework, missing work, scorecard link ----
+  // Saturday: sent with the first run (week-ahead plan). Other days: 4pm Eastern.
   const today = dayKey(new Date());
-  const luke = kid.id === 'luke';
   const saturday = etWeekday() === 'Sat';
-  const dailyRecipient = ['akalus@gmail.com'];
-  const homework = out.homework || [];
+  const homework = (out.homework || []).filter(i => !/CLASS OF|Wheels|Advisory/i.test(i.course));
   const sorted = items => items.slice().sort((a, b) => new Date(a.due) - new Date(b.due));
-  const listWork = items => '<ul>' + sorted(items).map(i => '<li>' + esc(dayLabel(i.due)) + ' · ' + esc(i.course) + ': <a href="' + esc(i.link) + '">' + esc(i.title) + '</a> (' + esc(i.noTurnIn ? 'check completion' : i.status === 'todo' ? 'not turned in' : i.status) + ')</li>').join('') + '</ul>';
-  // Use Eastern calendar dates across daylight-saving changes.
   const addDays = (day, n) => new Date(Date.parse(day + 'T12:00:00Z') + n * 86400000).toISOString().slice(0, 10);
+  const status = i => i.noTurnIn ? 'check it is done' : i.status === 'todo' ? 'not turned in' : i.status === 'missing' ? 'MISSING' : 'turned in';
+  const li = i => `<li>${i.status === 'todo' || i.status === 'missing' ? '☐' : '☑'} <b>${esc(i.course)}</b>: <a href="${esc(i.link)}">${esc(i.title)}</a> <span style="color:#666">(due ${esc(dayLabel(i.due))}, ${esc(status(i))})</span></li>`;
   const freshHomework = !out.errors.some(e => e.startsWith('Google Classroom:') || e.includes('not connected'));
-  if (saturday && freshHomework && out.weekPlan?.sent !== today) {
-    const end = addDays(today, 7);
-    const week = homework.filter(i => i.due && dayKey(i.due) >= today && dayKey(i.due) <= end);
-    const html = '<h3>' + esc(kid.name) + '’s week-ahead homework plan</h3><p>Work due today through ' + esc(dayLabel(end + 'T12:00:00Z')) + ', including work already turned in.</p>' +
-      (week.length ? listWork(week) : '<p>No dated assignments listed for this period.</p>') +
-      (out.missing.length ? '<h4>Earlier missing work</h4>' + listWork(out.missing.filter(i => i.due && dayKey(i.due) < today)) : '') +
-      '<p><a href="' + config.baseUrl + '/kid/' + kid.id + '?key=' + encodeURIComponent(config.dashboardKey) + '">Dashboard</a></p>';
-    await email(kidAlertEmails(kid), kid.name + '’s Saturday homework plan – ' + dayLabel(new Date()), html);
-    out.weekPlan = { sent: today, end, seen: week.map(i => i.id) };
-    out.lastDigest = today;
-  }
-  if (!saturday && out.lastDigest !== today && etHour() < 11) {
-    const plan = out.plan.slice(0, 7);
-    const html = `<h3>${esc(kid.name)} – homework plan</h3>` +
-      plan.map(d => `<p><b>${esc(d.label)}</b></p><ul>${d.items.map(i => `<li>${esc(i.course)}: ${esc(i.title)} <i>(due ${esc(dayLabel(i.due))})</i></li>`).join('')}</ul>`).join('') +
-      (out.missing.length ? `<p style="color:#b00"><b>Missing:</b> ${out.missing.map(i => esc(`${i.course} – ${i.title}`)).join('; ')}</p>` : '') +
-      `<p><a href="${config.baseUrl}/kid/${kid.id}?key=${encodeURIComponent(config.dashboardKey)}">Full dashboard</a></p>`;
-    await email(dailyRecipient, `${kid.name}'s homework plan – ${dayLabel(new Date())}`, html);
-    out.lastDigest = today;
-  }
-
-  // ---- what's due next school day: 4pm email, 8pm not-turned-in alert ----
   const ahead = { Fri: 3, Sat: 2 }[etWeekday()] || 1; // Fri/Sat look through Monday
-  const nextDays = Array.from({ length: ahead }, (_, n) => dayKey(Date.now() + (n + 1) * 86400000));
-  const dueNext = (out.homework || []).filter(i => i.due && nextDays.includes(dayKey(i.due)))
-    .sort((a, b) => new Date(a.due) - new Date(b.due));
-  const dash = `${config.baseUrl}/kid/${kid.id}?key=${encodeURIComponent(config.dashboardKey)}`;
+  const nextDays = Array.from({ length: ahead }, (_, n) => addDays(today, n + 1));
+  const dueNext = sorted(homework.filter(i => i.due && nextDays.includes(dayKey(i.due))));
   const label = ahead > 1 ? `through ${dayLabel(nextDays[nextDays.length - 1] + 'T12:00:00-05:00')}` : `tomorrow (${dayLabel(nextDays[0] + 'T12:00:00-05:00')})`;
-  const row = i => i.noTurnIn
-    ? `<li>• <b>${esc(i.course)}</b>: <a href="${esc(i.link)}">${esc(i.title)}</a> <i>(Blackbaud – check it's done)</i></li>`
-    : `<li>${i.status === 'todo' ? '☐' : '☑'} <b>${esc(i.course)}</b>: <a href="${esc(i.link)}">${esc(i.title)}</a> <i>(${esc(i.status === 'todo' ? 'not turned in' : i.status)})</i></li>`;
-
-  if (!saturday && (!luke || freshHomework) && etHour() >= 16 && out.lastTomorrowEmail !== today) {
-    const baseline = luke && out.weekPlan;
-    const additions = baseline && today <= baseline.end ? homework.filter(i => i.due && dayKey(i.due) >= baseline.sent && dayKey(i.due) <= baseline.end && !baseline.seen.includes(i.id)) : [];
-    const weekUpdate = baseline && today <= baseline.end ? (additions.length ? '<h3>Added to this week since your last email</h3>' + listWork(additions) : '<p>No new assignments added to your Saturday plan since the last check.</p>') : '';
-    const html = weekUpdate + `<h3>${esc(kid.name)} – homework due ${esc(label)}</h3>` +
-      (dueNext.length ? `<ul>${dueNext.map(row).join('')}</ul>` : '<p>Nothing due in Google Classroom or Blackbaud.</p>') +
-      `<p>Anything not turned in to Google Classroom by 8pm will trigger an alert.</p><p><a href="${dash}">Dashboard</a></p>`;
-    await email(dailyRecipient, `${kid.name}: ${dueNext.length} due ${label}`, html);
-    if (additions.length) baseline.seen.push(...additions.map(i => i.id));
-    out.lastTomorrowEmail = today;
+  const dueWhen = saturday ? 'this week' : label;
+  const due = saturday ? sorted(homework.filter(i => i.due && dayKey(i.due) >= today && dayKey(i.due) <= addDays(today, 7))) : dueNext;
+  const missing = sorted(homework.filter(i => i.status === 'missing'));
+  const key = `?key=${encodeURIComponent(config.dashboardKey)}`;
+  const scorecardUrl = `${config.baseUrl}/kid/${kid.id}/scorecard${key}`;
+  const dashUrl = `${config.baseUrl}/kid/${kid.id}${key}`;
+  const sendNow = saturday ? out.lastDaily !== today : (etHour() >= 16 && out.lastDaily !== today);
+  if (sendNow && (freshHomework || !kid.classroomOnly)) {
+    const html = `<div style="font:15px -apple-system,Segoe UI,sans-serif;color:#1d1d1f;max-width:680px">
+<h2 style="margin:0 0 12px">${esc(kid.name)}: homework due ${esc(dueWhen)}</h2>
+${due.length ? `<ul>${due.map(li).join('')}</ul>` : '<p>Nothing due.</p>'}
+<h3 style="color:${missing.length ? '#c0292b' : '#1f7a4d'}">Missing homework: ${missing.length}</h3>
+${missing.length ? `<ul>${missing.map(li).join('')}</ul>` : '<p>Nothing missing.</p>'}
+<p><a href="${scorecardUrl}" style="background:#1d1d1f;color:#fff;padding:10px 16px;border-radius:8px;text-decoration:none">Grade scorecard (updated)</a>
+&nbsp; <a href="${dashUrl}">Full dashboard</a></p></div>`;
+    await email(kidAlertEmails(kid), `${kid.name}: ${due.length} due ${dueWhen}, ${missing.length} missing`, html);
+    out.lastDaily = today;
   }
 
-  if (etHour() >= 20 && out.lastEveningCheck !== today) {
+  // 8pm: phone push only (no email) for work due tomorrow that is not turned in.
+  if (!saturday && etHour() >= 20 && out.lastEveningCheck !== today) {
     const open = dueNext.filter(i => i.status === 'todo' && !i.noTurnIn);
     if (open.length) {
-      const html = `<p><b>${esc(kid.name)}</b> has ${open.length} assignment${open.length > 1 ? 's' : ''} due ${esc(label)} not turned in as of 8pm:</p><ul>${open.map(row).join('')}</ul><p><a href="${dash}">Dashboard</a></p>`;
-      if (!saturday) await email(dailyRecipient, `⚠️ ${kid.name}: ${open.length} not turned in, due ${label}`, html);
-      await push(`${kid.name}: ${open.length} not turned in`, open.map(i => `${i.course}: ${i.title}`).join('\n').slice(0, 3500), dash);
+      await push(`${kid.name}: ${open.length} not turned in`, open.map(i => `${i.course}: ${i.title}`).join('\n').slice(0, 3500), dashUrl);
       out.recentAlerts = [{ at: new Date().toISOString(), text: `8pm check: ${open.length} not turned in, due ${label}` }, ...(out.recentAlerts || [])].slice(0, 50);
     }
     out.lastEveningCheck = today;

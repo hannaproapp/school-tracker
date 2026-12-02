@@ -47,7 +47,7 @@ app.post('/ingest/:kid', express.text({ type: '*/*', limit: '5mb' }), (req, res)
 
 // Notify Ashley on the tracker host even when the grade collector's Mac is offline.
 const gradeChannels = {};
-if (config.mail.user && config.mail.pass) {
+if (false) { // emails off: push only
   gradeChannels.email = (title, message) => email([process.env.GRADE_MONITOR_EMAIL || 'akalus@gmail.com'], title, '<p>' + message + '</p>');
 }
 if (config.ntfyTopic) {
@@ -291,5 +291,4 @@ app.listen(config.port, () => {
   cron.schedule('* * * * *', () => watchLukeCheck().catch(console.error), { timezone: 'America/New_York' });
   cron.schedule('0 16 * * *', () => runAll().catch(console.error), { timezone: 'America/New_York' }); // Daily due-tomorrow emails
   cron.schedule(config.cron, () => runAll().catch(console.error), { timezone: 'America/New_York' });
-  cron.schedule('55 15 * * 5', () => sendScorecards().catch(console.error), { timezone: 'America/New_York' }); // Fridays 3:55pm
 });
