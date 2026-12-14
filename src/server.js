@@ -21,8 +21,14 @@ const page = (title, body) => `<!doctype html><meta charset="utf-8"><meta name="
 function authed(req, res, next) {
   if (!config.dashboardKey) return res.status(500).send('Set DASHBOARD_KEY first.');
   const key = req.query.key || (req.headers.cookie || '').match(/dk=([^;]+)/)?.[1];
-  if (decodeURIComponent(key || '') !== config.dashboardKey) return res.status(401).send(page('Link expired', '<p>Open the dashboard with the full link that ends in <code>?key=...</code>. After that this browser stays signed in.</p>'));
+  if (decodeURIComponent(key || '') !== config.dashboardKey) return res.status(401).send(page('Use the full tracker link', '<p>This link is missing its key. Open the tracker with the full link that ends in <code>?key=...</code>. That link never expires, and after opening it once this browser stays signed in.</p>'));
   if (req.query.key) res.setHeader('Set-Cookie', `dk=${encodeURIComponent(config.dashboardKey)}; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=31536000`);
+  // Signed in by cookie on a page view: put the key back in the address bar, so any link
+  // copied from the browser and shared (e.g. /kid/tyler) opens for someone else too.
+  else if (req.method === 'GET' && (req.headers.accept || '').includes('text/html')) {
+    const sep = req.originalUrl.includes('?') ? '&' : '?';
+    return res.redirect(302, `${req.originalUrl}${sep}key=${encodeURIComponent(config.dashboardKey)}`);
+  }
   next();
 }
 
